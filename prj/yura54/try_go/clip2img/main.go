@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+    "log"
 	"fmt"
 	"image/jpeg"
 	"image/png"
@@ -14,11 +15,13 @@ import (
 	"golang.design/x/clipboard"
 )
 
-// go言語でクリップボードの画像を引数のファイル名で保存するコマンドを作って。
+/**
+ * @brief go言語でクリップボードの画像を引数のファイル名で保存するコマンド
+ */
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "使い方: clipimg <出力ファイル名>")
-		os.Exit(1)
+		// fmt.Fprintln(os.Stderr, "使い方: clipimg <出力ファイル名>")
+        log.Fatal("使い方: clipimg <出力ファイル名>")
 	}
 	outPath := os.Args[1]
 
