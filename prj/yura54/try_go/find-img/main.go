@@ -2,9 +2,11 @@ package main
 
 import (
 	"flag"
-	"fmt"
+	"log"
 	"image"
 	"image/png"
+	"image/draw"
+	"image/color"
 	"math"
 	"os"
 
@@ -19,9 +21,10 @@ type MatchResult struct {
 }
 
 func main() {
+	log.Println("start")
 	displayIdx := flag.Int("d", 0, "target display index (0-based)")
 	flag.Usage = func() {
-		fmt.Fprintf(os.Stderr, "Usage: %s [-d display number] target_image_path\n", os.Args[0])
+		log.Printf("Usage: %s [-d display number] target_image_path\n", os.Args[0])
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -34,24 +37,24 @@ func main() {
 
 	numDisplays := screenshot.NumActiveDisplays()
 	if numDisplays == 0 {
-		fmt.Fprintln(os.Stderr, "Error: no active displays found")
+		log.Println("Error: no active displays found")
 		os.Exit(1)
 	}
 	if *displayIdx < 0 || *displayIdx >= numDisplays {
-		fmt.Fprintf(os.Stderr, "Error: display -d %d is out of range (active displays: 0..%d)\n", *displayIdx, numDisplays-1)
+		log.Printf("Error: display -d %d is out of range (active displays: 0..%d)\n", *displayIdx, numDisplays-1)
 		os.Exit(1)
 	}
 
 	targetImg, err := loadImage(targetPath)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error loading target image: %v\n", err)
+		log.Printf("Error loading target image: %v\n", err)
 		os.Exit(1)
 	}
 
 	bounds := screenshot.GetDisplayBounds(*displayIdx)
 	screenImg, err := screenshot.CaptureRect(bounds)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error capturing display %d: %v\n", *displayIdx, err)
+		log.Printf("Error capturing display %d: %v\n", *displayIdx, err)
 		os.Exit(1)
 	}
 
@@ -63,9 +66,9 @@ func main() {
 		// ディスプレイ全体の座標系に変換して表示
 		absX := bounds.Min.X + result.X
 		absY := bounds.Min.Y + result.Y
-		fmt.Printf("Found target image on display %d at (%d, %d) [diff: %.4f]\n", *displayIdx, absX, absY, result.Score)
+		log.Printf("Found target image on display %d at (%d, %d) [diff: %.4f]\n", *displayIdx, absX, absY, result.Score)
 	} else {
-		fmt.Printf("Target image not found on display %d\n", *displayIdx)
+		log.Printf("Target image not found on display %d\n", *displayIdx)
 	}
 }
 
@@ -120,6 +123,10 @@ func findSubImage(screen image.Image, target image.Image, threshold float64) Mat
 	if best.Score <= threshold {
 		best.Found = true
 	}
+	err := savePNG("screen.png", screen)
+	if err != nil {
+		log.Println("save error")
+	}
 	return best
 }
 
@@ -140,10 +147,14 @@ func calcRegionDiff(
 			sr, sg, sb, _ := screen.At(sx+dx, sy+dy).RGBA()
 			tr, tg, tb, _ := target.At(tx+dx, ty+dy).RGBA()
 
-			totalDiff += math.Abs(float64(sr)-float64(tr)) / 65535.0
-			totalDiff += math.Abs(float64(sg)-float64(tg)) / 65535.0
-			totalDiff += math.Abs(float64(sb)-float64(tb)) / 65535.0
-
+			diff := float64(0.0)
+			diff += math.Abs(float64(sr)-float64(tr)) / 65535.0
+			diff += math.Abs(float64(sg)-float64(tg)) / 65535.0
+			diff += math.Abs(float64(sb)-float64(tb)) / 65535.0
+			totalDiff += diff
+			if diff > 0.1 {
+				return math.MaxFloat64
+			}
 			if totalDiff > limitSum {
 				return math.MaxFloat64
 			}
@@ -161,4 +172,36 @@ func savePNG(path string, img image.Image) error {
 	}
 	defer f.Close()
 	return png.Encode(f, img)
+}
+
+/**
+ * @brief src 画像上に、指定された矩形 (r) を指定された色 (c) の枠線で描画する関数
+ *
+ * 矩形の上下左右の各辺を2ピクセル幅（内側方向へ1ピクセル拡張）で描画します。
+ *
+ * @param src 描画対象の画像（ミュータブルな画像インターフェース）
+ * @param r   描画する矩形領域の座標
+ * @param c   枠線に適用する色
+ */
+func drawRect(src draw.Image, r image.Rectangle, c color.Color) {
+	// 上辺
+	for x := r.Min.X; x < r.Max.X; x++ {
+		src.Set(x, r.Min.Y, c)
+		src.Set(x, r.Min.Y+1, c) // 線を太く
+	}
+	// 下辺
+	for x := r.Min.X; x < r.Max.X; x++ {
+		src.Set(x, r.Max.Y-1, c)
+		src.Set(x, r.Max.Y-2, c)
+	}
+	// 左辺
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		src.Set(r.Min.X, y, c)
+		src.Set(r.Min.X+1, y, c)
+	}
+	// 右辺
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		src.Set(r.Max.X-1, y, c)
+		src.Set(r.Max.X-2, y, c)
+	}
 }
