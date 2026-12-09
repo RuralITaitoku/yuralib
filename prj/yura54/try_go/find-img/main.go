@@ -9,7 +9,9 @@ import (
 	"image/color"
 	"math"
 	"os"
+	"time"
 
+	"github.com/go-vgo/robotgo"
 	"github.com/kbinani/screenshot"
 )
 
@@ -70,7 +72,22 @@ func main() {
 	} else {
 		log.Printf("Target image not found on display %d\n", *displayIdx)
 	}
-}
+	x, y := 100, 100
+	// 操作対象ウィンドウへ切り替える余裕を作る場合
+	time.Sleep(2 * time.Second)
+
+	// (x, y) へマウスカーソルを移動
+	if err := robotgo.Move(x, y); err != nil {
+		fmt.Println("移動エラー:", err)
+		return
+	}
+
+	// 移動後に少し待機してからクリックすると安定しやすい
+	time.Sleep(100 * time.Millisecond)
+
+	// 左クリック（第1引数: "left", 第2引数: ダブルクリックなら true）
+	robotgo.Click("left", false)
+}}
 
 func loadImage(path string) (image.Image, error) {
 	f, err := os.Open(path)
@@ -205,3 +222,4 @@ func drawRect(src draw.Image, r image.Rectangle, c color.Color) {
 		src.Set(r.Max.X-2, y, c)
 	}
 }
+
