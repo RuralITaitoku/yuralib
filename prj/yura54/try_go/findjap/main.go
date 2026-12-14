@@ -6,5 +6,10 @@ import (
 )
 func main() {
 	log.Println("test")
-	os.Exit(1)
-}
+    // 引数の処理
+    argc := len(os.Args)
+    for i := 0; i < argc; i++ {
+        arg := os.Args[i]
+        log.Println("debug", arg)
+    }
+ }
